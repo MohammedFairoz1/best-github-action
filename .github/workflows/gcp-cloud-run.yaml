@@ -1,0 +1,188 @@
+name: deploy-to-cloud-run
+
+on:
+  push:
+    branches:
+      - develop
+      - staging
+      - main
+
+env:
+  REGION: us-west1
+  REPO_NAME: fairoz-gcp-cloud-run
+  CLOUD_RUN_NAME: fairoz-gcp-cloud-run
+  
+jobs:
+  build-and-deploy:
+    name: Setup, Build, and Deploy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v3
+
+      - name: Set environment variables based on branch
+        run: |
+          BRANCH="${GITHUB_REF##*/}"
+
+          if [[ "$BRANCH" == "develop" ]]; then
+            echo "GCP_PROJECT_ID=${{ secrets.DEV_GCP_PROJECT_ID }}" >> $GITHUB_ENV
+            echo "NEXT_PUBLIC_GCP_API_KEY=${{ secrets.DEV_GCP_API_KEY }}" >> $GITHUB_ENV
+            echo "NEXT_PUBLIC_GCP_AUTH_DOMAIN=${{ secrets.DEV_GCP_AUTH_DOMAIN }}" >> $GITHUB_ENV
+            echo "NEXT_PUBLIC_API_BASE_URL=${{ secrets.DEV_API_BASE_URL }}" >> $GITHUB_ENV
+            echo "DATABASE_URL=${{ secrets.DEV_DATABASE_URL }}" >> $GITHUB_ENV
+            echo "CREDENTIALS=${{ secrets.DEV_CLOUD_RUN_SERVICE_ACCOUNT }}" >> $GITHUB_ENV
+            echo "GOOGLE_CLIENT_EMAIL=${{ secrets.DEV_GOOGLE_CLIENT_EMAIL }}" >> $GITHUB_ENV
+            echo "GOOGLE_PRIVATE_KEY=${{ secrets.DEV_GOOGLE_PRIVATE_KEY }}" >> $GITHUB_ENV
+            echo "GOOGLE_BUCKET_NAME=${{ secrets.DEV_GOOGLE_BUCKET_NAME }}" >> $GITHUB_ENV
+            echo "SMTP_USER=${{ secrets.DEV_SMTP_USER }}" >> $GITHUB_ENV
+            echo "SMTP_PASS=${{ secrets.DEV_SMTP_PASS }}" >> $GITHUB_ENV
+            echo "SENDER_EMAIL=${{ secrets.DEV_SENDER_EMAIL }}" >> $GITHUB_ENV
+            echo "SENDER_FROM=${{ secrets.DEV_SENDER_FROM }}" >> $GITHUB_ENV
+            echo "SENDER_CC=${{ secrets.DEV_SENDER_CC }}" >> $GITHUB_ENV
+            echo "SENDER_BCC=${{ secrets.DEV_SENDER_BCC }}" >> $GITHUB_ENV
+            echo 'NEXT_PUBLIC_PRICE_PER_TRANSACTION=0.1' >> $GITHUB_ENV
+            echo "NEXT_PUBLIC_APP_WIDGET_URL=${{ secrets.NEXT_PUBLIC_APP_WIDGET_URL_DEV }}" >> $GITHUB_ENV
+            echo "NEXT_PUBLIC_EMAIL_VALIDATION_IGNORE_LIST=${{ secrets.NEXT_PUBLIC_EMAIL_VALIDATION_IGNORE_LIST_DEV }}" >> $GITHUB_ENV
+            echo "NEXT_PUBLIC_AMS_BUCKET_NAME=${{ secrets.DEV_NEXT_PUBLIC_AMS_BUCKET_NAME }}" >> $GITHUB_ENV
+
+          elif [[ "$BRANCH" == "staging" ]]; then
+            echo "GCP_PROJECT_ID=${{ secrets.STAGE_GCP_PROJECT_ID }}" >> $GITHUB_ENV
+            echo "NEXT_PUBLIC_GCP_API_KEY=${{ secrets.STAGE_GCP_API_KEY }}" >> $GITHUB_ENV
+            echo "NEXT_PUBLIC_GCP_AUTH_DOMAIN=${{ secrets.STAGE_GCP_AUTH_DOMAIN }}" >> $GITHUB_ENV
+            echo "NEXT_PUBLIC_API_BASE_URL=${{ secrets.STAGE_API_BASE_URL }}" >> $GITHUB_ENV
+            echo "DATABASE_URL=${{ secrets.STAGE_DATABASE_URL }}" >> $GITHUB_ENV
+            echo "CREDENTIALS=${{ secrets.STAGE_CLOUD_RUN_SERVICE_ACCOUNT }}" >> $GITHUB_ENV
+            echo "GOOGLE_CLIENT_EMAIL=${{ secrets.STAGE_GOOGLE_CLIENT_EMAIL }}" >> $GITHUB_ENV
+            echo "GOOGLE_PRIVATE_KEY=${{ secrets.STAGE_GOOGLE_PRIVATE_KEY }}" >> $GITHUB_ENV
+            echo "GOOGLE_BUCKET_NAME=${{ secrets.STAGE_GOOGLE_BUCKET_NAME }}" >> $GITHUB_ENV
+            echo "SMTP_USER=${{ secrets.STAGE_SMTP_USER }}" >> $GITHUB_ENV
+            echo "SMTP_PASS=${{ secrets.STAGE_SMTP_PASS }}" >> $GITHUB_ENV
+            echo "SENDER_EMAIL=${{ secrets.STAGE_SENDER_EMAIL }}" >> $GITHUB_ENV
+            echo "SENDER_FROM=${{ secrets.STAGE_SENDER_FROM }}" >> $GITHUB_ENV
+            echo "SENDER_CC=${{ secrets.STAGE_SENDER_CC }}" >> $GITHUB_ENV
+            echo "SENDER_BCC=${{ secrets.STAGE_SENDER_BCC }}" >> $GITHUB_ENV
+            echo 'NEXT_PUBLIC_PRICE_PER_TRANSACTION=0.1' >> $GITHUB_ENV
+            echo "NEXT_PUBLIC_APP_WIDGET_URL=${{ secrets.NEXT_PUBLIC_APP_WIDGET_URL_STAGE }}" >> $GITHUB_ENV
+            echo "NEXT_PUBLIC_EMAIL_VALIDATION_IGNORE_LIST=${{ secrets.NEXT_PUBLIC_EMAIL_VALIDATION_IGNORE_LIST_STAGE }}" >> $GITHUB_ENV
+            echo "NEXT_PUBLIC_AMS_BUCKET_NAME=${{ secrets.STAGE_NEXT_PUBLIC_AMS_BUCKET_NAME }}" >> $GITHUB_ENV
+
+          elif [[ "$BRANCH" == "main" ]]; then
+            echo "GCP_PROJECT_ID=${{ secrets.PROD_GCP_PROJECT_ID }}" >> $GITHUB_ENV
+            echo "NEXT_PUBLIC_GCP_API_KEY=${{ secrets.PROD_GCP_API_KEY }}" >> $GITHUB_ENV
+            echo "NEXT_PUBLIC_GCP_AUTH_DOMAIN=${{ secrets.PROD_GCP_AUTH_DOMAIN }}" >> $GITHUB_ENV
+            echo "NEXT_PUBLIC_API_BASE_URL=${{ secrets.PROD_API_BASE_URL }}" >> $GITHUB_ENV
+            echo "DATABASE_URL=${{ secrets.PROD_DATABASE_URL }}" >> $GITHUB_ENV
+            echo "CREDENTIALS=${{ secrets.PROD_CLOUD_RUN_SERVICE_ACCOUNT }}" >> $GITHUB_ENV
+            echo "GOOGLE_CLIENT_EMAIL=${{ secrets.PROD_GOOGLE_CLIENT_EMAIL }}" >> $GITHUB_ENV
+            echo "GOOGLE_PRIVATE_KEY=${{ secrets.PROD_GOOGLE_PRIVATE_KEY }}" >> $GITHUB_ENV
+            echo "GOOGLE_BUCKET_NAME=${{ secrets.PROD_GOOGLE_BUCKET_NAME }}" >> $GITHUB_ENV
+            echo "SMTP_USER=${{ secrets.PROD_SMTP_USER }}" >> $GITHUB_ENV
+            echo "SMTP_PASS=${{ secrets.PROD_SMTP_PASS }}" >> $GITHUB_ENV
+            echo "SENDER_EMAIL=${{ secrets.PROD_SENDER_EMAIL }}" >> $GITHUB_ENV
+            echo "SENDER_FROM=${{ secrets.PROD_SENDER_FROM }}" >> $GITHUB_ENV
+            echo "SENDER_CC=${{ secrets.PROD_SENDER_CC }}" >> $GITHUB_ENV
+            echo "SENDER_BCC=${{ secrets.PROD_SENDER_BCC }}" >> $GITHUB_ENV
+            echo 'NEXT_PUBLIC_PRICE_PER_TRANSACTION=0.1' >> $GITHUB_ENV
+            echo "NEXT_PUBLIC_APP_WIDGET_URL=${{ secrets.NEXT_PUBLIC_APP_WIDGET_URL_PROD }}" >> $GITHUB_ENV
+            echo "NEXT_PUBLIC_EMAIL_VALIDATION_IGNORE_LIST=${{ secrets.NEXT_PUBLIC_EMAIL_VALIDATION_IGNORE_LIST_PROD }}" >> $GITHUB_ENV
+            echo "NEXT_PUBLIC_AMS_BUCKET_NAME=${{ secrets.PROD_NEXT_PUBLIC_AMS_BUCKET_NAME }}" >> $GITHUB_ENV
+            
+          else
+            echo "Unsupported branch. Exiting."
+            exit 1
+          fi
+
+      - name: Authenticate with Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: "${{ env.CREDENTIALS }}"
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Authorize Docker push
+        run: gcloud auth configure-docker
+
+      - name: Build and tag the Docker image
+        run: |-
+         docker build . \
+           --build-arg NEXT_PUBLIC_GCP_API_KEY=$NEXT_PUBLIC_GCP_API_KEY \
+           --build-arg NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL \
+           --build-arg NEXT_PUBLIC_APP_WIDGET_URL=$NEXT_PUBLIC_APP_WIDGET_URL \
+           --build-arg NEXT_PUBLIC_EMAIL_VALIDATION_IGNORE_LIST=$NEXT_PUBLIC_EMAIL_VALIDATION_IGNORE_LIST \
+           --build-arg NEXT_PUBLIC_AMS_BUCKET_NAME=$NEXT_PUBLIC_AMS_BUCKET_NAME \
+           --tag gcr.io/$GCP_PROJECT_ID/$REPO_NAME:$GITHUB_SHA
+
+      - name: Push Docker image to GCR
+        run: |-
+         docker push gcr.io/$GCP_PROJECT_ID/$REPO_NAME:$GITHUB_SHA
+
+      - name: Deploy to Cloud Run
+        run: |-
+         gcloud run deploy $CLOUD_RUN_NAME \
+         --region $REGION \
+         --image gcr.io/$GCP_PROJECT_ID/$REPO_NAME:$GITHUB_SHA \
+         --platform "managed" \
+         --allow-unauthenticated \
+         --quiet
+
+      - name: Wait 1 minute before triggering
+        run: |
+          echo "Waiting 60 seconds App start..."
+          sleep 60
+      - name: Set Newman Environment
+        id: newman-env
+        run: |
+          if [[ "${GITHUB_REF_NAME}" == "main" ]]; then
+            echo "env=prod" >> $GITHUB_OUTPUT
+          elif [[ "${GITHUB_REF_NAME}" == "staging" ]]; then
+            echo "env=stage" >> $GITHUB_OUTPUT
+          else
+            echo "env=dev" >> $GITHUB_OUTPUT
+          fi
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - name: Install Newman
+        run: |
+          npm install -g newman
+          npm install -g newman-reporter-htmlextra
+      - name: Run Newman tests
+        id: run-newman
+        run: |
+          DATE=$(date +'%Y-%m-%d_%H-%M-%S')
+          REPORT="fairoz-${{ steps.newman-env.outputs.env }}-${DATE}.html"
+          echo "report=$REPORT" >> $GITHUB_OUTPUT
+          newman run continuous_testing/Collection/collection.json \
+            --environment continuous_testing/Environment/fairoz
+            -${{ steps.newman-env.outputs.env }}.json \
+            --insecure \
+            -r htmlextra \
+            --reporter-htmlextra-export "$REPORT"
+
+      - name: Upload Newman Report to GCS Bucket
+        id: gcs-upload
+        run: |
+          ENV="${{ steps.newman-env.outputs.env }}"
+          FILE="${{ steps.run-newman.outputs.report }}"
+          BUCKET_PATH="gs://${{ secrets.GCP_BUCKET_NAME_NEWMAN }}/newman-reports/$ENV"
+          gsutil cp "$FILE" "$BUCKET_PATH/$FILE"
+          REPORT_URL="https://storage.googleapis.com/${{ secrets.GCP_BUCKET_NAME_NEWMAN }}/newman-reports/$ENV/$FILE"
+          echo "report_url=$REPORT_URL" >> $GITHUB_OUTPUT
+      - name: Publish Newman Report Link
+        run: |
+          echo "## 🧪 Newman Test Report" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Environment:** ${{ steps.newman-env.outputs.env }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Report URL:**" >> $GITHUB_STEP_SUMMARY
+          echo "${{ steps.gcs-upload.outputs.report_url }}" >> $GITHUB_STEP_SUMMARY
+      # -------- GITHUB ARTIFACT (BACKUP) --------
+
+      - name: Upload Newman Test Report Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: newman-test-report-${{ steps.newman-env.outputs.env }}
+          path: "*.html"
